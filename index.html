@@ -46,6 +46,24 @@ h1{font:700 clamp(2rem,6vw,3.2rem)/1 "Barlow Condensed",Impact,sans-serif;margin
 .pb td{padding:12px 14px;border-top:1px solid var(--line);vertical-align:middle}
 .pb .t{font-size:1.7rem;color:var(--ac)}
 .tw{overflow-x:auto}
+.chartbox{margin-top:28px;background:var(--card);border:1px solid var(--line);border-top:6px solid var(--ac);border-radius:10px;padding:16px 18px}
+.chartbox h2{font:700 1.5rem/1.1 "Barlow Condensed",Impact,sans-serif;margin:0 0 4px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chip{font:600 .9rem Barlow,system-ui,sans-serif;padding:6px 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:#fff}
+.chip:focus-visible,.add:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+svg.lc{width:100%;height:auto;display:block}
+.lc text{fill:var(--muted);font:13px Barlow,system-ui,sans-serif}
+.lc .g{stroke:var(--line);stroke-width:1}
+.lc .ln{fill:none;stroke:var(--ac);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.lc .bs{fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:5 5}
+.lc .pt{fill:var(--card);stroke:var(--ac);stroke-width:3}
+.lc .pr{fill:var(--ac);stroke:var(--card);stroke-width:3}
+.leg{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:.85rem;margin-top:6px}
+.sumline{margin:4px 0 0;font-weight:600;color:var(--ac)}
+.add{margin-left:auto;align-self:center;font-weight:600;color:var(--c1);text-decoration:none;border:2px solid var(--c1);border-radius:999px;padding:8px 16px}
+iframe.form{width:100%;height:1150px;border:1px solid var(--line);border-radius:10px;background:#fff}
+a{color:var(--c1)}
 .note{margin-top:28px;color:var(--muted);font-size:.85rem}
 </style>
 </head>
@@ -155,6 +173,8 @@ const IMG={irish:"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwM
 const ALT={irish:"Irish Aquatics logo",rhs:"Riley High School RHS logo"};
 const LOGOS={H:["rhs","irish"],L:["rhs","irish"],E:["irish"]};
 const logos=k=>`<div class="logos">${LOGOS[k].map(x=>`<img src="${IMG[x]}" alt="${ALT[x]}">`).join("")}</div>`;
+const FORM="https://docs.google.com/forms/d/e/1FAIpQLSelixKOnW4iBz806W-qTzbgvR1Scn4IzGmc30uLg5YShJx9WA/viewform?usp=header";
+const EMBED="https://docs.google.com/forms/d/e/1FAIpQLSelixKOnW4iBz806W-qTzbgvR1Scn4IzGmc30uLg5YShJx9WA/viewform?embedded=true";
 const KIDS=[{k:"H",n:"Henry",c:"var(--c1)"},{k:"L",n:"Louis",c:"var(--c2)"},{k:"E",n:"Everett",c:"var(--c3)"}];
 const STROKE={Free:"Freestyle",Back:"Backstroke",Breast:"Breaststroke",Fly:"Butterfly",IM:"Individual Medley"};
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -165,9 +185,35 @@ const pd=d=>{const[m,dd,y]=d.trim().split(" ")[0].split("/").map(Number);return 
 const fd=d=>MON[d.getMonth()]+" "+d.getDate()+", "+d.getFullYear();
 const long=e=>{const[a,...b]=e.split(" ");return a+" "+b.map(w=>STROKE[w]||w).join(" ")};
 let swims=RAW.split("\n").map(l=>{const[k,d,e,t,p]=l.split("|");return{k,date:pd(d),e,s:secs(t),p}});
-let cur="H",all=false;
+let cur="H",all=false;const sel={};
 const rankEvents=k=>{const by={};swims.filter(x=>x.k===k).forEach(x=>(by[x.e]??=[]).push(x));
   return Object.entries(by).map(([e,a])=>({e,a:a.sort((x,y)=>x.s-y.s||y.date-x.date),last:Math.max(...a.map(x=>x.date))})).sort((x,y)=>y.a.length-x.a.length||y.last-x.last)};
+function chart(evs){
+  const list=evs.filter(x=>x.a.length>=2);if(!list.length)return"";
+  let name=sel[cur];if(!list.some(x=>x.e===name))name=list[0].e;sel[cur]=name;
+  const a=list.find(x=>x.e===name).a.slice().sort((x,y)=>x.date-y.date);
+  const W=520,H=280,L=56,R=16,T=16,B=38,iw=W-L-R,ih=H-T-B;
+  const x0=+a[0].date,x1=+a[a.length-1].date,span=(x1-x0)||1;
+  let lo=Math.min(...a.map(p=>p.s)),hi=Math.max(...a.map(p=>p.s));
+  const pad=(hi-lo)*0.12||1;lo-=pad;hi+=pad;
+  const X=d=>L+(+d-x0)/span*iw,Y=v=>T+(v-lo)/(hi-lo)*ih;
+  const grid=[0,1,2,3,4].map(i=>{const v=lo+(hi-lo)*i/4,y=Y(v);return`<line class="g" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-8}" y="${y+4}" text-anchor="end">${fmt(Math.round(v*(v<60?10:1))/(v<60?10:1))}</text>`}).join("");
+  const ticks=[];for(let d=new Date(a[0].date.getFullYear(),a[0].date.getMonth(),1);+d<=x1;d=new Date(d.getFullYear(),d.getMonth()+1,1)){if(+d>=x0&&d.getMonth()%3===0)ticks.push(new Date(d))}
+  if(ticks.length>5)ticks.splice(0,ticks.length,...ticks.filter((_,i)=>i%2===0));
+  const xl=(ticks.length?ticks:[a[0].date,a[a.length-1].date]).map(d=>`<text x="${X(d)}" y="${H-12}" text-anchor="middle">${MON[d.getMonth()]} ’${String(d.getFullYear()).slice(2)}</text>`).join("");
+  const line=a.map((p,i)=>(i?"L":"M")+X(p.date).toFixed(1)+" "+Y(p.s).toFixed(1)).join(" ");
+  let run=Infinity,bp="";a.forEach((p,i)=>{const y0=run===Infinity?Y(p.s):Y(run);run=Math.min(run,p.s);bp+=(i?`L${X(p.date).toFixed(1)} ${y0.toFixed(1)}L`:"M")+X(p.date).toFixed(1)+" "+Y(run).toFixed(1)+" "});
+  const best=Math.min(...a.map(p=>p.s)),first=a[0].s;
+  const pts=a.map(p=>`<circle class="${p.s===best?"pr":"pt"}" cx="${X(p.date).toFixed(1)}" cy="${Y(p.s).toFixed(1)}" r="${p.s===best?7:5}"><title>${fmt(p.s)} · ${fd(p.date)} · ${p.p}</title></circle>`).join("");
+  const gain=first-best;
+  const sm=gain>0?`${fmt(first)} → ${fmt(best)} · ${fmtDur(gain)} faster (${(gain/first*100).toFixed(1)}%)`:`First swim ${fmt(first)} · best ${fmt(best)}`;
+  return`<section class="chartbox"><h2>Progress over time</h2><p class="meta">Higher on the chart means faster. Tap or hover a dot for details.</p>
+  <div class="chips">${list.map(x=>`<button class="chip" data-e="${x.e}" aria-pressed="${x.e===name}">${long(x.e)} (${x.a.length})</button>`).join("")}</div>
+  <svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Line chart of ${long(name)} times over time. ${sm}">${grid}${xl}<path class="bs" d="${bp}"/><path class="ln" d="${line}"/>${pts}</svg>
+  <div class="leg"><span>● Filled dot: personal best</span><span>- - Best so far</span></div><p class="sumline">${sm}</p></section>`}
+function formView(){
+  const out=document.getElementById("out");out.style.setProperty("--ac","var(--c1)");
+  out.innerHTML=`<p class="sub">Submit a new swim here. It goes into the spreadsheet.</p><iframe class="form" src="${EMBED}" title="Add swim times form" loading="lazy">Loading…</iframe><p class="note">Form not loading? <a href="${FORM}" target="_blank" rel="noopener">Open it in a new tab</a>.</p>`}
 function best(){
   const out=document.getElementById("out");
   out.style.setProperty("--ac","var(--c1)");
@@ -177,6 +223,7 @@ function best(){
 }
 function build(){
   if(cur==="B")return best();
+  if(cur==="F")return formView();
   const kid=KIDS.find(x=>x.k===cur),mine=swims.filter(x=>x.k===cur);
   const evs=rankEvents(cur);
   const shown=all?evs:evs.slice(0,3);
@@ -190,12 +237,13 @@ function build(){
     const first=[...a].sort((x,y)=>x.date-y.date)[0],gain=first.s-a[0].s;
     const imp=a.length>1&&gain>0?`<p class="imp">Best is ${fmtDur(gain)} faster than the first swim</p>`:"";
     return `<section class="card"><h2>${long(e)}</h2><p class="meta">Swum ${a.length} time${a.length>1?"s":""}</p>${rows}${imp}</section>`}).join("")}</div>
-  ${evs.length>3?`<button class="more" id="more">${all?"Show top 3 events only":"Show all "+evs.length+" events"}</button>`:""}`;
+  ${evs.length>3?`<button class="more" id="more">${all?"Show top 3 events only":"Show all "+evs.length+" events"}</button>`:""}${chart(evs)}`;
+  out.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{sel[cur]=c.dataset.e;build()});
   const b=document.getElementById("more");if(b)b.onclick=()=>{all=!all;build()};
 }
 function tabs(){
   const t=document.getElementById("tabs");
-  t.innerHTML=KIDS.map(x=>`<button role="tab" aria-selected="${x.k===cur}" data-k="${x.k}" style="--ac:${x.c}">${x.n}</button>`).join("")+`<button role="tab" aria-selected="${cur==="B"}" data-k="B" style="--ac:var(--c1)">Best times</button>`;
+  t.innerHTML=KIDS.map(x=>`<button role="tab" aria-selected="${x.k===cur}" data-k="${x.k}" style="--ac:${x.c}">${x.n}</button>`).join("")+`<button role="tab" aria-selected="${cur==="B"}" data-k="B" style="--ac:var(--c1)">Best times</button><button role="tab" aria-selected="${cur==="F"}" data-k="F" style="--ac:var(--c1)">Add times</button><a class="add" href="${FORM}" target="_blank" rel="noopener">+ Open form ↗</a>`;
   t.querySelectorAll("button").forEach(b=>b.onclick=()=>{cur=b.dataset.k;all=false;tabs();build()});
 }
 tabs();build();
